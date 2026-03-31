@@ -515,6 +515,7 @@ function showApp() {
   renderSidebar();
   renderTopbar();
   renderContent();
+  tryLiveRefresh();
 }
 
 /* ═══════════════════════════════════
@@ -985,6 +986,131 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementB
   const activeTab=document.querySelector('.login-tab.active').textContent.trim().toLowerCase();
   doLogin(activeTab);
 }});
+
+/* ═══════════════════════════════════
+   API CLIENT — connects to Metric Blend backend
+   Falls back to mock data if API unavailable
+   ═══════════════════════════════════ */
+const API_BASE = window.METRIC_BLEND_API_URL || '';
+
+const MetricBlendAPI = {
+  async health() {
+    if (!API_BASE) return null;
+    try {
+      const r = await fetch(`${API_BASE}/api/health`);
+      return await r.json();
+    } catch { return null; }
+  },
+
+  async fetchMetaInsights(accountId, datePreset) {
+    if (!API_BASE) return null;
+    try {
+      const r = await fetch(`${API_BASE}/api/meta/insights?account_id=${accountId}&date_preset=${datePreset || 'last_30d'}`);
+      if (!r.ok) return null;
+      return await r.json();
+    } catch { return null; }
+  },
+
+  async fetchMetaDailyInsights(accountId, datePreset) {
+    if (!API_BASE) return null;
+    try {
+      const r = await fetch(`${API_BASE}/api/meta/insights/daily?account_id=${accountId}&date_preset=${datePreset || 'last_30d'}`);
+      if (!r.ok) return null;
+      return await r.json();
+    } catch { return null; }
+  },
+
+  async fetchMetaAccounts() {
+    if (!API_BASE) return null;
+    try {
+      const r = await fetch(`${API_BASE}/api/meta/accounts`);
+      if (!r.ok) return null;
+      return await r.json();
+    } catch { return null; }
+  },
+
+  async fetchShopifySummary(days) {
+    if (!API_BASE) return null;
+    try {
+      const r = await fetch(`${API_BASE}/api/shopify/summary?days=${days || 30}`);
+      if (!r.ok) return null;
+      return await r.json();
+    } catch { return null; }
+  },
+
+  async fetchGoogleInsights() {
+    if (!API_BASE) return null;
+    try {
+      const r = await fetch(`${API_BASE}/api/google/insights`);
+      if (!r.ok) return null;
+      return await r.json();
+    } catch { return null; }
+  },
+
+  // Refresh a client's data from live APIs
+  async refreshClientData(client) {
+    const health = await this.health();
+    if (!health) return false;
+
+    let updated = false;
+
+    // Fetch Meta data if connected
+    if (health.services.meta && client.sources.includes('meta')) {
+      const meta = await this.fetchMetaInsights(client.metaAccountId);
+      if (meta && meta.spend > 0) {
+        client.data.meta = {
+          spend: meta.spend,
+          revenue: meta.revenue,
+          roas: meta.roas ? parseFloat(meta.roas.toFixed(2)) : 0,
+          cpa: meta.cpa ? parseFloat(meta.cpa.toFixed(2)) : 0,
+          ctr: meta.ctr ? parseFloat(meta.ctr.toFixed(2)) : 0,
+        };
+        updated = true;
+      }
+    }
+
+    // Fetch Shopify data if connected
+    if (health.services.shopify && client.sources.includes('shopify')) {
+      const shopify = await this.fetchShopifySummary(30);
+      if (shopify && shopify.revenue > 0) {
+        client.data.revenue = shopify.revenue;
+        client.data.orders = shopify.orders;
+        client.data.aov = parseFloat(shopify.aov.toFixed(2));
+        client.data.refundRate = parseFloat(shopify.refund_rate.toFixed(1));
+        updated = true;
+      }
+    }
+
+    // Recalculate blended metrics if we got new data
+    if (updated) {
+      const sources = ['meta', 'google', 'tiktok', 'pinterest', 'snapchat'];
+      client.data.totalSpend = sources.reduce((sum, s) => sum + (client.data[s]?.spend || 0), 0);
+      if (client.data.totalSpend > 0) {
+        client.data.blendedRoas = parseFloat((client.data.revenue / client.data.totalSpend).toFixed(2));
+      }
+      if (client.data.orders > 0) {
+        client.data.blendedCpa = parseFloat((client.data.totalSpend / client.data.orders).toFixed(2));
+      }
+    }
+
+    return updated;
+  }
+};
+
+// On app load, attempt to pull live data
+async function tryLiveRefresh() {
+  if (!API_BASE) return;
+  const indicator = document.querySelector('.sync-indicator span');
+  if (indicator) indicator.textContent = 'Syncing...';
+
+  const updated = await MetricBlendAPI.refreshClientData(state.activeClient);
+  if (updated) {
+    renderContent();
+    renderSidebar();
+  }
+
+  if (indicator) indicator.textContent = updated ? 'Live' : 'Demo Data';
+}
 </script>
 </body>
 </html>
