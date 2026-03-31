@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metric Blend — Marketing Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f7; }
+  :root {
+    --sidebar-w: 220px;
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f5f7;
+    --bg-tertiary: #ececec;
+    --text-primary: #1a1a1a;
+    --text-secondary: #555;
+    --text-tertiary: #999;
+    --border: rgba(0,0,0,0.1);
+    --border-md: rgba(0,0,0,0.15);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1e1e1e;
+      --bg-secondary: #2a2a2a;
+      --bg-tertiary: #141414;
+      --text-primary: #f0f0f0;
+      --text-secondary: #aaa;
+      --text-tertiary: #666;
+      --border: rgba(255,255,255,0.1);
+      --border-md: rgba(255,255,255,0.15);
+    }
+    body { background: #141414; }
+  }
+  .app { display: flex; height: 100vh; background: var(--bg-tertiary); }
+  .sidebar { width: var(--sidebar-w); background: var(--bg-primary); border-right: 0.5px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+  .sidebar-logo { padding: 20px 16px 16px; border-bottom: 0.5px solid var(--border); }
+  .logo-text { font-size: 16px; font-weight: 500; color: var(--text-primary); letter-spacing: -0.3px; }
+  .logo-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+  .sidebar-section { padding: 12px 8px 4px; font-size: 10px; font-weight: 500; color: var(--text-tertiary); letter-spacing: 0.8px; text-transform: uppercase; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 1px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--text-secondary); transition: all 0.15s; }
+  .nav-item:hover { background: var(--bg-secondary); color: var(--text-primary); }
+  .nav-item.active { background: #eef2ff; color: #4f46e5; }
+  .nav-icon { width: 16px; height: 16px; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; }
+  .platform-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .connector-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; margin: 1px 8px; border-radius: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+  .connector-item:hover { background: var(--bg-secondary); }
+  .connected-badge { margin-left: auto; font-size: 10px; background: #d1fae5; color: #065f46; padding: 1px 6px; border-radius: 10px; font-weight: 500; }
+  .disconnected-badge { margin-left: auto; font-size: 10px; background: var(--bg-secondary); color: var(--text-tertiary); padding: 1px 6px; border-radius: 10px; }
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .topbar { background: var(--bg-primary); border-bottom: 0.5px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .page-title { font-size: 15px; font-weight: 500; color: var(--text-primary); }
+  .date-range { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: 0.5px solid var(--border-md); border-radius: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; background: var(--bg-primary); }
+  .btn-sm { padding: 5px 12px; border: 0.5px solid var(--border-md); border-radius: 6px; font-size: 12px; cursor: pointer; background: var(--bg-primary); color: var(--text-secondary); }
+  .btn-sm:hover { background: var(--bg-secondary); }
+  .btn-primary { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+  .btn-primary:hover { background: #4338ca; }
+  .content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .section-title { font-size: 12px; font-weight: 500; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.6px; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .metric-card { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: 8px; padding: 14px; cursor: pointer; transition: border-color 0.15s; }
+  .metric-card:hover { border-color: var(--border-md); }
+  .metric-label { font-size: 11px; color: var(--text-tertiary); margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+  .metric-value { font-size: 22px; font-weight: 500; color: var(--text-primary); line-height: 1; }
+  .metric-delta { font-size: 11px; margin-top: 4px; }
+  .delta-up { color: #059669; }
+  .delta-down { color: #dc2626; }
+  .metric-source { font-size: 10px; color: var(--text-tertiary); margin-top: 3px; }
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .chart-card { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: 8px; padding: 16px; }
+  .chart-title { font-size: 13px; font-weight: 500; color: var(--text-primary); margin-bottom: 4px; }
+  .chart-sub { font-size: 11px; color: var(--text-tertiary); margin-bottom: 14px; }
+  .blended-card { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+  .blended-title { font-size: 13px; font-weight: 500; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; color: var(--text-primary); }
+  .blended-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .blended-metric { background: var(--bg-secondary); border-radius: 6px; padding: 12px; }
+  .blended-label { font-size: 11px; color: var(--text-tertiary); margin-bottom: 4px; }
+  .blended-val { font-size: 20px; font-weight: 500; color: var(--text-primary); }
+  .blended-breakdown { font-size: 10px; color: var(--text-tertiary); margin-top: 3px; }
+  .platform-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+  .platform-card { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: 8px; padding: 14px; }
+  .platform-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 0.5px solid var(--border); }
+  .platform-name { font-size: 12px; font-weight: 500; color: var(--text-primary); }
+  .platform-stat { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; }
+  .platform-stat-label { color: var(--text-tertiary); }
+  .platform-stat-val { color: var(--text-primary); font-weight: 500; }
+  .tab-bar { display: flex; gap: 2px; margin-bottom: 16px; border-bottom: 0.5px solid var(--border); }
+  .tab { padding: 8px 14px; font-size: 12px; cursor: pointer; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -0.5px; }
+  .tab.active { color: #4f46e5; border-bottom-color: #4f46e5; }
+  .add-widget-zone { border: 1px dashed var(--border-md); border-radius: 8px; padding: 20px; text-align: center; font-size: 12px; color: var(--text-tertiary); cursor: pointer; margin-bottom: 20px; }
+  .add-widget-zone:hover { background: var(--bg-secondary); }
+  .legend-row { display: flex; gap: 14px; margin-bottom: 10px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-secondary); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 100; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: var(--bg-primary); border-radius: 10px; border: 0.5px solid var(--border); padding: 24px; width: 360px; max-height: 80vh; overflow-y: auto; }
+  .modal-title { font-size: 15px; font-weight: 500; margin-bottom: 4px; color: var(--text-primary); }
+  .modal-sub { font-size: 12px; color: var(--text-tertiary); margin-bottom: 20px; }
+  .widget-type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .widget-type { border: 0.5px solid var(--border-md); border-radius: 6px; padding: 12px; cursor: pointer; font-size: 12px; text-align: center; color: var(--text-secondary); }
+  .widget-type:hover, .widget-type.selected { border-color: #4f46e5; background: #eef2ff; color: #4f46e5; }
+  .widget-type-icon { font-size: 20px; margin-bottom: 4px; }
+  .formula-builder { background: var(--bg-secondary); border-radius: 6px; padding: 12px; font-size: 12px; font-family: 'SF Mono', monospace; color: var(--text-primary); margin-bottom: 12px; min-height: 60px; }
+  .form-group { margin-bottom: 12px; }
+  .form-label { font-size: 11px; font-weight: 500; color: var(--text-secondary); margin-bottom: 5px; display: block; text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-select { width: 100%; padding: 6px 10px; border: 0.5px solid var(--border-md); border-radius: 6px; font-size: 12px; background: var(--bg-primary); color: var(--text-primary); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .status-live { background: #10b981; }
+  .status-syncing { background: #f59e0b; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  @media (max-width: 900px) {
+    .blended-grid { grid-template-columns: repeat(2, 1fr); }
+    .platform-row { grid-template-columns: repeat(2, 1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .sidebar { display: none; }
+    .blended-grid { grid-template-columns: 1fr 1fr; }
+    .platform-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">Metric Blend</div>
+      <div class="logo-sub">Cross-channel analytics</div>
+    </div>
+    <div style="overflow-y: auto; flex: 1;">
+      <div class="sidebar-section">Dashboards</div>
+      <div class="nav-item active">
+        <div class="nav-icon" style="background:#eef2ff; color:#4f46e5;">▦</div>Overview
+      </div>
+      <div class="nav-item">
+        <div class="nav-icon" style="background:#f0fdf4; color:#16a34a;">$</div>Revenue
+      </div>
+      <div class="nav-item">
+        <div class="nav-icon" style="background:#fff7ed; color:#ea580c;">◎</div>Paid Ads
+      </div>
+      <div class="nav-item">
+        <div class="nav-icon" style="background:#fdf4ff; color:#9333ea;">~</div>Blended Metrics
+      </div>
+      <div class="sidebar-section">Data Sources</div>
+      <div class="connector-item" onclick="showConnectors()">
+        <div class="platform-dot" style="background:#96bf48;"></div>Shopify
+        <span class="connected-badge">Live</span>
+      </div>
+      <div class="connector-item" onclick="showConnectors()">
+        <div class="platform-dot" style="background:#1877f2;"></div>Meta Ads
+        <span class="connected-badge">Live</span>
+      </div>
+      <div class="connector-item" onclick="showConnectors()">
+        <div class="platform-dot" style="background:#4285f4;"></div>Google Ads
+        <span class="connected-badge">Live</span>
+      </div>
+      <div class="connector-item" onclick="showConnectors()">
+        <div class="platform-dot" style="background:#010101;"></div>TikTok Ads
+        <span class="connected-badge">Live</span>
+      </div>
+      <div class="connector-item" onclick="showConnectors()">
+        <div class="platform-dot" style="background:#e1306c;"></div>Instagram
+        <span class="disconnected-badge">+ Add</span>
+      </div>
+      <div class="connector-item" onclick="showConnectors()">
+        <div class="platform-dot" style="background:#ff4500;"></div>Pinterest Ads
+        <span class="disconnected-badge">+ Add</span>
+      </div>
+      <div class="sidebar-section">Tools</div>
+      <div class="nav-item"><div class="nav-icon">⟨⟩</div>Formula Builder</div>
+      <div class="nav-item"><div class="nav-icon">⬇</div>Reports</div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="page-title">Overview Dashboard</div>
+        <div style="width:1px;height:16px;background:var(--border);"></div>
+        <div class="date-range" onclick="cycleDate()">
+          <span id="dateLabel">Last 30 days</span>
+          <span style="font-size:10px;">▾</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-tertiary);">
+          <span class="status-dot status-syncing"></span>Syncing...
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-sm" onclick="showConnectors()">+ Connect Source</button>
+        <button class="btn-sm btn-primary" onclick="showAddWidget()">+ Add Widget</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="tab-bar">
+        <div class="tab active">Overview</div>
+        <div class="tab">Paid Channels</div>
+        <div class="tab">Revenue</div>
+        <div class="tab">Custom</div>
+        <div class="tab" style="color:#4f46e5;">+ New Dashboard</div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-title">Blended Performance</span>
+        <span style="font-size:11px;color:var(--text-tertiary);">All channels combined · Shopify revenue</span>
+      </div>
+
+      <div class="blended-card">
+        <div class="blended-title">
+          <span style="width:8px;height:8px;background:#4f46e5;border-radius:50%;display:inline-block;"></span>
+          Cross-Channel Blended Metrics
+          <span style="font-size:11px;color:var(--text-tertiary);font-weight:400;">Meta + Google + TikTok → Shopify Revenue</span>
+        </div>
+        <div class="blended-grid">
+          <div class="blended-metric">
+            <div class="blended-label">Blended ROAS</div>
+            <div class="blended-val">3.82x</div>
+            <div class="blended-breakdown">$182,400 rev / $47,800 spend</div>
+          </div>
+          <div class="blended-metric">
+            <div class="blended-label">Blended CPA</div>
+            <div class="blended-val">$38.24</div>
+            <div class="blended-breakdown">$47,800 spend / 1,250 orders</div>
+          </div>
+          <div class="blended-metric">
+            <div class="blended-label">Total Ad Spend</div>
+            <div class="blended-val">$47,800</div>
+            <div class="blended-breakdown">Meta $21k · Google $18k · TikTok $8.8k</div>
+          </div>
+          <div class="blended-metric">
+            <div class="blended-label">Total Revenue</div>
+            <div class="blended-val">$182,400</div>
+            <div class="blended-breakdown">via Shopify attribution</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-title">Key Metrics</span>
+        <span style="font-size:11px;color:#4f46e5;cursor:pointer;" onclick="showAddWidget()">+ Add metric</span>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label"><span class="platform-dot" style="background:#96bf48;width:6px;height:6px;"></span>Revenue</div>
+          <div class="metric-value">$182k</div>
+          <div class="metric-delta delta-up">↑ 12.4%</div>
+          <div class="metric-source">Shopify</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label"><span class="platform-dot" style="background:#96bf48;width:6px;height:6px;"></span>Orders</div>
+          <div class="metric-value">1,250</div>
+          <div class="metric-delta delta-up">↑ 8.1%</div>
+          <div class="metric-source">Shopify</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label"><span class="platform-dot" style="background:#96bf48;width:6px;height:6px;"></span>AOV</div>
+          <div class="metric-value">$145</div>
+          <div class="metric-delta delta-up">↑ 3.9%</div>
+          <div class="metric-source">Shopify</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label"><span class="platform-dot" style="background:#1877f2;width:6px;height:6px;"></span>Meta Spend</div>
+          <div class="metric-value">$21k</div>
+          <div class="metric-delta delta-down">↓ 2.1%</div>
+          <div class="metric-source">Meta Ads</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label"><span class="platform-dot" style="background:#1877f2;width:6px;height:6px;"></span>Meta ROAS</div>
+          <div class="metric-value">4.1x</div>
+          <div class="metric-delta delta-up">↑ 5.3%</div>
+          <div class="metric-source">Meta Ads</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label"><span class="platform-dot" style="background:#4285f4;width:6px;height:6px;"></span>Google ROAS</div>
+          <div class="metric-value">3.6x</div>
+          <div class="metric-delta delta-down">↓ 1.2%</div>
+          <div class="metric-source">Google Ads</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label"><span class="platform-dot" style="background:#333;width:6px;height:6px;"></span>TikTok CPA</div>
+          <div class="metric-value">$44.10</div>
+          <div class="metric-delta delta-down">↓ 6.7%</div>
+          <div class="metric-source">TikTok Ads</div>
+        </div>
+        <div class="metric-card" style="border-style:dashed;cursor:pointer;" onclick="showAddWidget()">
+          <div style="font-size:11px;color:var(--text-tertiary);text-align:center;padding-top:14px;">+ Add widget</div>
+        </div>
+      </div>
+
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-title">Revenue vs Ad Spend</div>
+          <div class="chart-sub">Daily · Last 30 days</div>
+          <div class="legend-row">
+            <div class="legend-item"><div class="legend-dot" style="background:#4f46e5;"></div>Revenue</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#f59e0b;"></div>Total Spend</div>
+          </div>
+          <div style="position:relative;height:180px;"><canvas id="revenueChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Spend by Platform</div>
+          <div class="chart-sub">Last 30 days · $47,800 total</div>
+          <div class="legend-row">
+            <div class="legend-item"><div class="legend-dot" style="background:#1877f2;"></div>Meta 44%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#4285f4;"></div>Google 38%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#888;"></div>TikTok 18%</div>
+          </div>
+          <div style="position:relative;height:180px;"><canvas id="spendChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-title">ROAS by Platform</div>
+          <div class="chart-sub">Compared to blended target (3.5x)</div>
+          <div style="position:relative;height:160px;"><canvas id="roasChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">CPA Trend</div>
+          <div class="chart-sub">Blended CPA · Weekly</div>
+          <div class="legend-row">
+            <div class="legend-item"><div class="legend-dot" style="background:#10b981;"></div>Meta</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#4285f4;"></div>Google</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#888;"></div>TikTok</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#4f46e5;"></div>Blended</div>
+          </div>
+          <div style="position:relative;height:140px;"><canvas id="cpaChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-title">Platform Breakdown</span>
+      </div>
+      <div class="platform-row">
+        <div class="platform-card">
+          <div class="platform-header">
+            <div class="platform-dot" style="background:#1877f2;width:10px;height:10px;"></div>
+            <div class="platform-name">Meta Ads</div>
+            <span class="connected-badge" style="margin-left:auto;">Live</span>
+          </div>
+          <div class="platform-stat"><span class="platform-stat-label">Spend</span><span class="platform-stat-val">$21,000</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">Revenue</span><span class="platform-stat-val">$86,100</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">ROAS</span><span class="platform-stat-val">4.1x</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">CPA</span><span class="platform-stat-val">$32.80</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">CTR</span><span class="platform-stat-val">2.4%</span></div>
+        </div>
+        <div class="platform-card">
+          <div class="platform-header">
+            <div class="platform-dot" style="background:#4285f4;width:10px;height:10px;"></div>
+            <div class="platform-name">Google Ads</div>
+            <span class="connected-badge" style="margin-left:auto;">Live</span>
+          </div>
+          <div class="platform-stat"><span class="platform-stat-label">Spend</span><span class="platform-stat-val">$18,100</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">Revenue</span><span class="platform-stat-val">$65,160</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">ROAS</span><span class="platform-stat-val">3.6x</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">CPA</span><span class="platform-stat-val">$36.20</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">CTR</span><span class="platform-stat-val">3.1%</span></div>
+        </div>
+        <div class="platform-card">
+          <div class="platform-header">
+            <div class="platform-dot" style="background:#333;width:10px;height:10px;"></div>
+            <div class="platform-name">TikTok Ads</div>
+            <span class="connected-badge" style="margin-left:auto;">Live</span>
+          </div>
+          <div class="platform-stat"><span class="platform-stat-label">Spend</span><span class="platform-stat-val">$8,700</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">Revenue</span><span class="platform-stat-val">$31,140</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">ROAS</span><span class="platform-stat-val">3.6x</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">CPA</span><span class="platform-stat-val">$44.10</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">CTR</span><span class="platform-stat-val">1.8%</span></div>
+        </div>
+        <div class="platform-card">
+          <div class="platform-header">
+            <div class="platform-dot" style="background:#96bf48;width:10px;height:10px;"></div>
+            <div class="platform-name">Shopify</div>
+            <span class="connected-badge" style="margin-left:auto;">Live</span>
+          </div>
+          <div class="platform-stat"><span class="platform-stat-label">Revenue</span><span class="platform-stat-val">$182,400</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">Orders</span><span class="platform-stat-val">1,250</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">AOV</span><span class="platform-stat-val">$145.92</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">Conv. Rate</span><span class="platform-stat-val">3.2%</span></div>
+          <div class="platform-stat"><span class="platform-stat-label">Refund Rate</span><span class="platform-stat-val">1.4%</span></div>
+        </div>
+      </div>
+
+      <div class="add-widget-zone" onclick="showAddWidget()">
+        + Drag widgets here or click to add a new chart, metric, or formula
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="connectorModal">
+    <div class="modal">
+      <div class="modal-title">Data Sources</div>
+      <div class="modal-sub">Connect your platforms to pull live data</div>
+      <div id="connectorList"></div>
+      <button class="btn-sm" style="width:100%;margin-top:8px;" onclick="closeModal('connectorModal')">Done</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="widgetModal">
+    <div class="modal">
+      <div class="modal-title">Add Widget</div>
+      <div class="modal-sub">Choose a widget type and configure its data source</div>
+      <div class="widget-type-grid">
+        <div class="widget-type selected" onclick="selectWidgetType(this)"><div class="widget-type-icon">▦</div>KPI Card</div>
+        <div class="widget-type" onclick="selectWidgetType(this)"><div class="widget-type-icon">↗</div>Line Chart</div>
+        <div class="widget-type" onclick="selectWidgetType(this)"><div class="widget-type-icon">▬</div>Bar Chart</div>
+        <div class="widget-type" onclick="selectWidgetType(this)"><div class="widget-type-icon">◑</div>Donut Chart</div>
+        <div class="widget-type" onclick="selectWidgetType(this)"><div class="widget-type-icon">fx</div>Formula</div>
+        <div class="widget-type" onclick="selectWidgetType(this)"><div class="widget-type-icon">⊟</div>Table</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Metric</label>
+        <select class="form-select">
+          <option>Blended ROAS (Meta + Google + TikTok)</option>
+          <option>Blended CPA</option>
+          <option>Total Ad Spend</option>
+          <option>Shopify Revenue</option>
+          <option>Meta ROAS</option>
+          <option>Google CPA</option>
+          <option>Custom Formula...</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Formula Preview</label>
+        <div class="formula-builder">SUM(shopify.revenue) / SUM(meta.spend + google.spend + tiktok.spend)</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date Range</label>
+        <select class="form-select">
+          <option>Last 7 days</option>
+          <option selected>Last 30 days</option>
+          <option>Last 90 days</option>
+          <option>This month</option>
+          <option>Custom range</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-sm" style="flex:1;" onclick="closeModal('widgetModal')">Cancel</button>
+        <button class="btn-sm btn-primary" style="flex:1;" onclick="closeModal('widgetModal')">Add to Dashboard</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const connectors = [
+  { name: 'Shopify', color: '#96bf48', connected: true, sync: '2 min ago' },
+  { name: 'Meta Ads', color: '#1877f2', connected: true, sync: '5 min ago' },
+  { name: 'Google Ads', color: '#4285f4', connected: true, sync: '5 min ago' },
+  { name: 'TikTok Ads', color: '#333', connected: true, sync: '8 min ago' },
+  { name: 'Pinterest Ads', color: '#e60023', connected: false },
+  { name: 'Snapchat Ads', color: '#fffc00', connected: false },
+  { name: 'LinkedIn Ads', color: '#0077b5', connected: false },
+  { name: 'Klaviyo', color: '#f76e30', connected: false },
+];
+
+function showConnectors() {
+  const list = document.getElementById('connectorList');
+  list.innerHTML = connectors.map(c => `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:0.5px solid var(--border);">
+      <div style="width:10px;height:10px;border-radius:50%;background:${c.color};flex-shrink:0;"></div>
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:500;color:var(--text-primary);">${c.name}</div>
+        ${c.connected ? `<div style="font-size:11px;color:var(--text-tertiary);">Last synced ${c.sync}</div>` : '<div style="font-size:11px;color:var(--text-tertiary);">Not connected</div>'}
+      </div>
+      <button class="btn-sm ${c.connected ? '' : 'btn-primary'}" style="font-size:11px;">${c.connected ? 'Disconnect' : 'Connect'}</button>
+    </div>
+  `).join('');
+  document.getElementById('connectorModal').classList.add('show');
+}
+
+function showAddWidget() {
+  document.getElementById('widgetModal').classList.add('show');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+function selectWidgetType(el) {
+  document.querySelectorAll('.widget-type').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+const dates = ['3/1','3/3','3/5','3/7','3/9','3/11','3/13','3/15','3/17','3/19','3/21','3/23','3/25','3/27','3/29','3/31'];
+const revenue = [5200,4800,6100,5800,6400,7200,6800,7500,8100,7400,8600,8200,9100,8800,9400,10200];
+const spend = [1400,1200,1600,1500,1700,1900,1800,2000,2100,1900,2200,2100,2400,2300,2500,2600];
+
+new Chart(document.getElementById('revenueChart'), {
+  type: 'line',
+  data: {
+    labels: dates,
+    datasets: [
+      { label: 'Revenue', data: revenue, borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,0.08)', fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2 },
+      { label: 'Spend', data: spend, borderColor: '#f59e0b', backgroundColor: 'transparent', tension: 0.4, pointRadius: 0, borderWidth: 2 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { font: { size: 10 }, maxTicksLimit: 8, color: '#888' }, grid: { display: false } }, y: { ticks: { font: { size: 10 }, color: '#888', callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: 'rgba(0,0,0,0.05)' } } } }
+});
+
+new Chart(document.getElementById('spendChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Meta Ads', 'Google Ads', 'TikTok Ads'],
+    datasets: [{ data: [21000, 18100, 8700], backgroundColor: ['#1877f2', '#4285f4', '#888'], borderWidth: 0, hoverOffset: 4 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { display: false } } }
+});
+
+new Chart(document.getElementById('roasChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Meta Ads', 'Google Ads', 'TikTok Ads', 'Blended'],
+    datasets: [
+      { label: 'ROAS', data: [4.1, 3.6, 3.6, 3.82], backgroundColor: ['#1877f2', '#4285f4', '#888', '#4f46e5'], borderRadius: 4 },
+      { label: 'Target', data: [3.5, 3.5, 3.5, 3.5], type: 'line', borderColor: '#f59e0b', borderDash: [4,4], pointRadius: 0, borderWidth: 1.5 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { font: { size: 10 }, color: '#888' }, grid: { display: false } }, y: { min: 0, max: 5, ticks: { font: { size: 10 }, color: '#888', callback: v => v + 'x' }, grid: { color: 'rgba(0,0,0,0.05)' } } } }
+});
+
+new Chart(document.getElementById('cpaChart'), {
+  type: 'line',
+  data: {
+    labels: ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4'],
+    datasets: [
+      { label: 'Meta', data: [35.2, 34.1, 33.5, 32.8], borderColor: '#10b981', tension: 0.4, pointRadius: 3, borderWidth: 2 },
+      { label: 'Google', data: [39.1, 38.4, 37.2, 36.2], borderColor: '#4285f4', tension: 0.4, pointRadius: 3, borderWidth: 2 },
+      { label: 'TikTok', data: [48.3, 46.9, 45.2, 44.1], borderColor: '#888', tension: 0.4, pointRadius: 3, borderWidth: 2 },
+      { label: 'Blended', data: [40.8, 39.6, 38.7, 38.24], borderColor: '#4f46e5', tension: 0.4, pointRadius: 3, borderWidth: 2.5 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { font: { size: 10 }, color: '#888' }, grid: { display: false } }, y: { ticks: { font: { size: 10 }, color: '#888', callback: v => '$' + v }, grid: { color: 'rgba(0,0,0,0.05)' } } } }
+});
+
+const dateOptions = ['Today', 'Last 7 days', 'Last 30 days', 'Last 90 days', 'This month', 'Last month'];
+let dateIdx = 2;
+function cycleDate() {
+  dateIdx = (dateIdx + 1) % dateOptions.length;
+  document.getElementById('dateLabel').textContent = dateOptions[dateIdx];
+}
+</script>
+</body>
+</html>

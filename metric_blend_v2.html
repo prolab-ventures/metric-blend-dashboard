@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metric Blend — Marketing Analytics Platform</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg-deep:#06060a;--bg-surface:#0d0d14;--bg-card:#13131d;--bg-card-hover:#1a1a28;
+    --bg-elevated:#1e1e2e;--accent:#6c5ce7;--accent-light:#a29bfe;
+    --accent-glow:rgba(108,92,231,0.3);--accent-gradient:linear-gradient(135deg,#6c5ce7,#a29bfe);
+    --green:#00cec9;--green-glow:rgba(0,206,201,0.2);--red:#ff6b6b;--red-glow:rgba(255,107,107,0.2);
+    --orange:#fdcb6e;--blue:#74b9ff;
+    --text-primary:#f0f0f8;--text-secondary:#8888a8;--text-muted:#555570;
+    --border:rgba(255,255,255,0.06);--border-hover:rgba(255,255,255,0.12);
+    --glass:rgba(255,255,255,0.03);--glass-hover:rgba(255,255,255,0.06);
+    --sidebar-w:250px;--radius:16px;--radius-sm:10px;--radius-xs:6px;
+    --transition:all 0.2s cubic-bezier(0.4,0,0.2,1);
+  }
+  body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg-deep);color:var(--text-primary);overflow:hidden;height:100vh}
+  .bg-mesh{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+  .bg-mesh::before{content:'';position:absolute;width:600px;height:600px;background:radial-gradient(circle,rgba(108,92,231,0.08) 0%,transparent 70%);top:-100px;right:-100px;animation:floatMesh 20s ease-in-out infinite}
+  .bg-mesh::after{content:'';position:absolute;width:500px;height:500px;background:radial-gradient(circle,rgba(0,206,201,0.06) 0%,transparent 70%);bottom:-100px;left:200px;animation:floatMesh 25s ease-in-out infinite reverse}
+  @keyframes floatMesh{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.1)}66%{transform:translate(-20px,20px) scale(0.95)}}
+
+  /* ── LOGIN ── */
+  .login-screen{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:var(--bg-deep)}
+  .login-screen .bg-mesh{z-index:0}
+  .login-card{position:relative;z-index:1;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:40px;width:420px;max-width:92vw}
+  .login-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent-gradient);border-radius:var(--radius) var(--radius) 0 0}
+  .login-brand{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+  .login-brand-icon{width:44px;height:44px;background:var(--accent-gradient);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff;box-shadow:0 4px 20px var(--accent-glow)}
+  .login-brand-name{font-size:22px;font-weight:800;letter-spacing:-0.5px;background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .login-sub{font-size:13px;color:var(--text-muted);margin-bottom:32px;margin-top:4px}
+  .login-tabs{display:flex;gap:4px;margin-bottom:24px;border-bottom:1px solid var(--border)}
+  .login-tab{padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer;color:var(--text-muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:var(--transition)}
+  .login-tab:hover{color:var(--text-secondary)}
+  .login-tab.active{color:var(--accent-light);border-bottom-color:var(--accent)}
+  .form-group{margin-bottom:18px}
+  .form-label{font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:6px;display:block;text-transform:uppercase;letter-spacing:0.8px}
+  .form-input,.form-select{width:100%;padding:11px 14px;border:1px solid var(--border);border-radius:var(--radius-xs);font-size:14px;background:var(--bg-surface);color:var(--text-primary);font-family:inherit;transition:var(--transition);outline:none}
+  .form-input:focus,.form-select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+  .form-input::placeholder{color:var(--text-muted)}
+  .login-btn{width:100%;padding:12px;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;background:var(--accent-gradient);color:#fff;box-shadow:0 4px 20px var(--accent-glow);transition:var(--transition);margin-top:8px}
+  .login-btn:hover{box-shadow:0 6px 30px rgba(108,92,231,0.5);transform:translateY(-1px)}
+  .login-hint{font-size:11px;color:var(--text-muted);margin-top:16px;text-align:center;line-height:1.5}
+  .login-hint strong{color:var(--text-secondary)}
+  .login-error{background:var(--red-glow);color:var(--red);padding:10px 14px;border-radius:var(--radius-xs);font-size:12px;font-weight:500;margin-bottom:16px;display:none}
+
+  /* ── APP LAYOUT ── */
+  .app{display:flex;height:100vh;position:relative;z-index:1;display:none}
+  .app.show{display:flex}
+
+  /* ── SIDEBAR ── */
+  .sidebar{width:var(--sidebar-w);background:var(--bg-surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+  .sidebar-brand{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+  .brand-mark{display:flex;align-items:center;gap:10px}
+  .brand-icon{width:36px;height:36px;background:var(--accent-gradient);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#fff;box-shadow:0 4px 20px var(--accent-glow)}
+  .brand-name{font-size:16px;font-weight:700;letter-spacing:-0.5px;background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .brand-tag{font-size:10px;color:var(--text-muted);margin-top:1px}
+  .sidebar-user{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;cursor:pointer;transition:var(--transition)}
+  .sidebar-user:hover{background:var(--glass-hover)}
+  .user-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0}
+  .user-name{font-size:13px;font-weight:600;color:var(--text-primary)}
+  .user-role{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px}
+  .sidebar-nav{flex:1;overflow-y:auto;padding:8px 0}
+  .sidebar-nav::-webkit-scrollbar{width:4px}
+  .sidebar-nav::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+  .nav-section{padding:16px 18px 6px;font-size:10px;font-weight:600;color:var(--text-muted);letter-spacing:1.5px;text-transform:uppercase}
+  .nav-item{display:flex;align-items:center;gap:11px;padding:9px 14px;margin:2px 8px;border-radius:var(--radius-sm);cursor:pointer;font-size:13px;font-weight:500;color:var(--text-secondary);transition:var(--transition);position:relative}
+  .nav-item:hover{background:var(--glass-hover);color:var(--text-primary)}
+  .nav-item.active{background:rgba(108,92,231,0.12);color:var(--accent-light)}
+  .nav-item.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:18px;background:var(--accent-gradient);border-radius:0 4px 4px 0}
+  .nav-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;background:var(--glass);transition:var(--transition)}
+  .nav-item.active .nav-icon{background:rgba(108,92,231,0.2)}
+  .nav-badge{margin-left:auto;font-size:10px;padding:2px 7px;border-radius:20px;font-weight:600;background:rgba(108,92,231,0.15);color:var(--accent-light)}
+  .source-item{display:flex;align-items:center;gap:9px;padding:7px 14px;margin:1px 8px;border-radius:var(--radius-xs);font-size:12px;color:var(--text-secondary);cursor:pointer;transition:var(--transition)}
+  .source-item:hover{background:var(--glass-hover)}
+  .source-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .badge{margin-left:auto;font-size:10px;padding:2px 8px;border-radius:20px;font-weight:600;letter-spacing:0.3px}
+  .badge-live{background:rgba(0,206,201,0.15);color:var(--green)}
+  .badge-add{background:var(--glass);color:var(--text-muted)}
+  .sidebar-logout{padding:12px 18px;border-top:1px solid var(--border)}
+  .logout-btn{width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-xs);font-size:12px;font-weight:500;cursor:pointer;background:transparent;color:var(--text-secondary);font-family:inherit;transition:var(--transition);display:flex;align-items:center;justify-content:center;gap:6px}
+  .logout-btn:hover{border-color:var(--red);color:var(--red);background:var(--red-glow)}
+
+  /* ── MAIN ── */
+  .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  .topbar{padding:14px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:rgba(13,13,20,0.8);backdrop-filter:blur(20px)}
+  .topbar-left{display:flex;align-items:center;gap:14px}
+  .page-title{font-size:18px;font-weight:700;letter-spacing:-0.5px}
+  .separator{width:1px;height:18px;background:var(--border)}
+  .date-picker{display:flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;color:var(--text-secondary);cursor:pointer;background:var(--glass);transition:var(--transition)}
+  .date-picker:hover{border-color:var(--border-hover);background:var(--glass-hover)}
+  .sync-indicator{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--green)}
+  .sync-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:syncPulse 1.5s ease-in-out infinite}
+  @keyframes syncPulse{0%,100%{opacity:1;box-shadow:0 0 0 0 var(--green-glow)}50%{opacity:0.6;box-shadow:0 0 0 6px transparent}}
+  .btn{padding:7px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-weight:500;cursor:pointer;background:var(--glass);color:var(--text-secondary);transition:var(--transition);font-family:inherit}
+  .btn:hover{border-color:var(--border-hover);background:var(--glass-hover);color:var(--text-primary)}
+  .btn-accent{background:var(--accent-gradient);color:#fff;border:none;box-shadow:0 4px 20px var(--accent-glow)}
+  .btn-accent:hover{box-shadow:0 6px 30px rgba(108,92,231,0.5);transform:translateY(-1px);color:#fff}
+  .btn-sm{padding:5px 10px;font-size:11px}
+  .btn-danger{border-color:rgba(255,107,107,0.3);color:var(--red)}
+  .btn-danger:hover{background:var(--red-glow);border-color:var(--red)}
+
+  .content{flex:1;overflow-y:auto;padding:20px 24px;scroll-behavior:smooth}
+  .content::-webkit-scrollbar{width:5px}
+  .content::-webkit-scrollbar-track{background:transparent}
+  .content::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+  /* ── ADMIN: CLIENT SWITCHER ── */
+  .client-switcher{display:flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--glass);cursor:pointer;transition:var(--transition)}
+  .client-switcher:hover{border-color:var(--border-hover);background:var(--glass-hover)}
+  .client-avatar-sm{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex-shrink:0}
+  .client-switcher-name{font-size:12px;font-weight:600;color:var(--text-primary)}
+  .client-switcher-arrow{font-size:10px;color:var(--text-muted);margin-left:4px}
+  .client-dropdown{position:absolute;top:100%;left:0;margin-top:6px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px;min-width:220px;z-index:50;box-shadow:0 12px 40px rgba(0,0,0,0.5);display:none}
+  .client-dropdown.show{display:block}
+  .client-option{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--radius-xs);cursor:pointer;font-size:13px;color:var(--text-secondary);transition:var(--transition)}
+  .client-option:hover{background:var(--glass-hover);color:var(--text-primary)}
+  .client-option.active{background:rgba(108,92,231,0.12);color:var(--accent-light)}
+  .client-option-name{font-weight:500}
+
+  /* ── TABS ── */
+  .tabs{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid var(--border)}
+  .tab{padding:9px 16px;font-size:13px;font-weight:500;cursor:pointer;color:var(--text-muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:var(--transition)}
+  .tab:hover{color:var(--text-secondary)}
+  .tab.active{color:var(--accent-light);border-bottom-color:var(--accent)}
+  .tab-new{color:var(--accent);opacity:0.6}
+  .tab-new:hover{opacity:1}
+
+  /* ── SECTIONS ── */
+  .section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .section-title{font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1.5px}
+  .section-action{font-size:12px;color:var(--accent-light);cursor:pointer;font-weight:500;opacity:0.8;transition:var(--transition)}
+  .section-action:hover{opacity:1}
+
+  /* ── HERO CARD ── */
+  .hero-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:22px;margin-bottom:20px;position:relative;overflow:hidden}
+  .hero-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent-gradient)}
+  .hero-card::after{content:'';position:absolute;top:0;right:0;width:300px;height:200px;background:radial-gradient(circle at top right,var(--accent-glow),transparent 70%);pointer-events:none}
+  .hero-header{display:flex;align-items:center;gap:10px;margin-bottom:18px;position:relative;z-index:1}
+  .hero-dot{width:10px;height:10px;background:var(--accent-gradient);border-radius:50%;box-shadow:0 0 12px var(--accent-glow)}
+  .hero-title{font-size:14px;font-weight:600}
+  .hero-sub{font-size:11px;color:var(--text-muted);margin-left:auto}
+  .hero-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;position:relative;z-index:1}
+  .hero-metric{background:var(--glass);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;transition:var(--transition)}
+  .hero-metric:hover{background:var(--glass-hover);border-color:var(--border-hover);transform:translateY(-2px)}
+  .hero-label{font-size:10px;color:var(--text-muted);font-weight:500;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px}
+  .hero-value{font-size:26px;font-weight:800;letter-spacing:-1px;line-height:1}
+  .hero-breakdown{font-size:10px;color:var(--text-muted);margin-top:5px}
+
+  /* ── METRIC CARDS ── */
+  .metrics-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:20px}
+  .metric-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;cursor:pointer;transition:var(--transition);position:relative;overflow:hidden}
+  .metric-card:hover{border-color:var(--border-hover);background:var(--bg-card-hover);transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,0.3)}
+  .metric-label{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text-muted);font-weight:500;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px}
+  .metric-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+  .metric-value{font-size:24px;font-weight:800;letter-spacing:-1px;line-height:1}
+  .metric-delta{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;margin-top:6px;padding:2px 7px;border-radius:20px}
+  .delta-up{color:var(--green);background:var(--green-glow)}
+  .delta-down{color:var(--red);background:var(--red-glow)}
+  .metric-source{font-size:10px;color:var(--text-muted);margin-top:5px}
+  .metric-card-add{border-style:dashed;display:flex;align-items:center;justify-content:center;min-height:110px;color:var(--text-muted);font-size:12px;font-weight:500}
+  .metric-card-add:hover{border-color:var(--accent);color:var(--accent-light)}
+
+  /* ── CHARTS ── */
+  .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+  .chart-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;transition:var(--transition)}
+  .chart-card:hover{border-color:var(--border-hover)}
+  .chart-header{margin-bottom:14px}
+  .chart-title{font-size:13px;font-weight:600;margin-bottom:2px}
+  .chart-sub{font-size:11px;color:var(--text-muted)}
+  .legend-row{display:flex;gap:14px;margin-bottom:10px;flex-wrap:wrap}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-secondary);font-weight:500}
+  .legend-dot{width:8px;height:8px;border-radius:3px}
+
+  /* ── PLATFORM CARDS ── */
+  .platform-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+  .platform-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;transition:var(--transition)}
+  .platform-card:hover{border-color:var(--border-hover);transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,0.3)}
+  .platform-header{display:flex;align-items:center;gap:9px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+  .platform-icon{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+  .platform-name{font-size:12px;font-weight:600}
+  .platform-stat{display:flex;justify-content:space-between;font-size:11px;padding:4px 0}
+  .platform-stat-label{color:var(--text-muted)}
+  .platform-stat-val{color:var(--text-primary);font-weight:600;font-variant-numeric:tabular-nums}
+
+  /* ── ADMIN PANELS ── */
+  .admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+  .admin-panel{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;transition:var(--transition)}
+  .admin-panel:hover{border-color:var(--border-hover)}
+  .admin-panel-title{font-size:14px;font-weight:600;margin-bottom:4px}
+  .admin-panel-sub{font-size:11px;color:var(--text-muted);margin-bottom:16px}
+  .client-list-item{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;cursor:pointer;transition:var(--transition)}
+  .client-list-item:hover{border-color:var(--border-hover);background:var(--glass-hover)}
+  .client-list-item.selected{border-color:var(--accent);background:rgba(108,92,231,0.08)}
+  .client-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0}
+  .client-info{flex:1}
+  .client-name{font-size:13px;font-weight:600}
+  .client-meta{font-size:11px;color:var(--text-muted)}
+  .client-sources-count{font-size:10px;padding:3px 8px;border-radius:20px;background:var(--glass);color:var(--text-secondary);font-weight:600}
+
+  /* ── DASHBOARD SHARING ── */
+  .share-grid{display:grid;gap:10px}
+  .share-row{display:flex;align-items:center;gap:12px;padding:12px;background:var(--glass);border:1px solid var(--border);border-radius:var(--radius-sm);transition:var(--transition)}
+  .share-row:hover{border-color:var(--border-hover)}
+  .share-name{font-size:13px;font-weight:500;flex:1}
+  .toggle{width:40px;height:22px;border-radius:11px;background:var(--bg-elevated);border:1px solid var(--border);cursor:pointer;position:relative;transition:var(--transition);flex-shrink:0}
+  .toggle.on{background:var(--accent);border-color:var(--accent)}
+  .toggle::after{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:2px;left:2px;transition:var(--transition)}
+  .toggle.on::after{left:20px}
+  .toggle-label{font-size:11px;color:var(--text-muted);min-width:30px}
+
+  /* ── DATA SOURCE CONFIG ── */
+  .source-config-list{display:grid;gap:8px}
+  .source-config-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);transition:var(--transition)}
+  .source-config-item:hover{border-color:var(--border-hover)}
+  .source-config-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .source-config-name{font-size:13px;font-weight:500;flex:1}
+
+  /* ── MODALS ── */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);z-index:100;display:none;align-items:center;justify-content:center}
+  .modal-overlay.show{display:flex}
+  .modal{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:28px;width:440px;max-width:92vw;max-height:80vh;overflow-y:auto;animation:slideUp 0.3s cubic-bezier(0.16,1,0.3,1)}
+  @keyframes slideUp{from{opacity:0;transform:translateY(20px) scale(0.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .modal-title{font-size:18px;font-weight:700;margin-bottom:4px;letter-spacing:-0.3px}
+  .modal-sub{font-size:13px;color:var(--text-muted);margin-bottom:24px}
+  .modal-actions{display:flex;gap:10px;margin-top:4px}
+  .modal-actions .btn{flex:1;justify-content:center;text-align:center}
+  .widget-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:20px}
+  .widget-type{border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 8px;cursor:pointer;font-size:12px;font-weight:500;text-align:center;color:var(--text-secondary);transition:var(--transition)}
+  .widget-type:hover,.widget-type.selected{border-color:var(--accent);background:rgba(108,92,231,0.1);color:var(--accent-light)}
+  .widget-icon{font-size:22px;margin-bottom:6px;display:block}
+  .formula-preview{background:var(--bg-deep);border:1px solid var(--border);border-radius:var(--radius-xs);padding:12px 14px;font-size:13px;font-family:'SF Mono','Fira Code',monospace;color:var(--accent-light);min-height:50px;margin-bottom:16px}
+  .connector-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+  .connector-row:last-child{border-bottom:none}
+  .connector-info{flex:1}
+  .connector-name{font-size:14px;font-weight:600}
+  .connector-sync{font-size:11px;color:var(--text-muted);margin-top:1px}
+
+  .add-zone{border:1px dashed var(--border);border-radius:var(--radius);padding:24px;text-align:center;font-size:12px;color:var(--text-muted);cursor:pointer;transition:var(--transition);margin-bottom:20px}
+  .add-zone:hover{border-color:var(--accent);background:rgba(108,92,231,0.05);color:var(--accent-light)}
+
+  /* ── View hidden ── */
+  .view{display:none}
+  .view.active{display:block}
+
+  /* ── Animations ── */
+  .animate-in{opacity:0;transform:translateY(10px);animation:animateIn 0.4s cubic-bezier(0.16,1,0.3,1) forwards}
+  @keyframes animateIn{to{opacity:1;transform:translateY(0)}}
+  .d1{animation-delay:.04s}.d2{animation-delay:.08s}.d3{animation-delay:.12s}.d4{animation-delay:.16s}.d5{animation-delay:.2s}.d6{animation-delay:.24s}
+
+  /* ── Responsive ── */
+  @media(max-width:1100px){.hero-grid,.platform-grid{grid-template-columns:repeat(2,1fr)}.admin-grid{grid-template-columns:1fr}}
+  @media(max-width:900px){.charts-grid{grid-template-columns:1fr}}
+  @media(max-width:700px){.sidebar{display:none}.content{padding:14px}.hero-grid{grid-template-columns:1fr 1fr}.platform-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="bg-mesh"></div>
+
+<!-- ══════════ LOGIN SCREEN ══════════ -->
+<div class="login-screen" id="loginScreen">
+  <div class="bg-mesh"></div>
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="login-brand-icon">MB</div>
+      <div class="login-brand-name">Metric Blend</div>
+    </div>
+    <div class="login-sub">Cross-channel marketing analytics platform</div>
+
+    <div class="login-tabs">
+      <div class="login-tab active" onclick="switchLoginTab('admin')">Admin</div>
+      <div class="login-tab" onclick="switchLoginTab('client')">Client</div>
+    </div>
+
+    <div class="login-error" id="loginError"></div>
+
+    <div id="adminLoginForm">
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input class="form-input" type="email" id="adminEmail" placeholder="admin@metricblend.com" value="admin@metricblend.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" type="password" id="adminPass" placeholder="Enter password" value="admin123">
+      </div>
+      <button class="login-btn" onclick="doLogin('admin')">Sign in as Admin</button>
+      <div class="login-hint">Demo: <strong>admin@metricblend.com</strong> / <strong>admin123</strong></div>
+    </div>
+
+    <div id="clientLoginForm" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Client Code</label>
+        <input class="form-input" type="text" id="clientCode" placeholder="e.g. BREW-2024" value="BREW-2024">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" type="password" id="clientPass" placeholder="Enter password" value="client123">
+      </div>
+      <button class="login-btn" onclick="doLogin('client')">Sign in as Client</button>
+      <div class="login-hint">
+        Demo codes: <strong>BREW-2024</strong>, <strong>GLOWUP-2024</strong>, <strong>PEAK-2024</strong><br>
+        Password: <strong>client123</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ APP ══════════ -->
+<div class="app" id="app">
+  <!-- ── SIDEBAR ── -->
+  <div class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-mark">
+        <div class="brand-icon">MB</div>
+        <div>
+          <div class="brand-name">Metric Blend</div>
+          <div class="brand-tag">Analytics Platform</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-user" id="sidebarUser"></div>
+    <div class="sidebar-nav" id="sidebarNav"></div>
+
+    <div class="sidebar-logout">
+      <button class="logout-btn" onclick="doLogout()">⏻ Sign Out</button>
+    </div>
+  </div>
+
+  <!-- ── MAIN ── -->
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="content" id="mainContent"></div>
+  </div>
+</div>
+
+<!-- ══════════ MODALS ══════════ -->
+<div class="modal-overlay" id="widgetModal" onclick="if(event.target===this)closeModal('widgetModal')">
+  <div class="modal">
+    <div class="modal-title">Add Widget</div>
+    <div class="modal-sub">Choose a widget type and data source</div>
+    <div class="widget-grid">
+      <div class="widget-type selected" onclick="selWidget(this)"><span class="widget-icon">▦</span>KPI Card</div>
+      <div class="widget-type" onclick="selWidget(this)"><span class="widget-icon">↗</span>Line Chart</div>
+      <div class="widget-type" onclick="selWidget(this)"><span class="widget-icon">▬</span>Bar Chart</div>
+      <div class="widget-type" onclick="selWidget(this)"><span class="widget-icon">◑</span>Donut</div>
+      <div class="widget-type" onclick="selWidget(this)"><span class="widget-icon">fx</span>Formula</div>
+      <div class="widget-type" onclick="selWidget(this)"><span class="widget-icon">⊟</span>Table</div>
+    </div>
+    <div class="form-group"><label class="form-label">Metric</label>
+      <select class="form-select"><option>Blended ROAS</option><option>Blended CPA</option><option>Total Ad Spend</option><option>Revenue</option><option>Custom Formula...</option></select>
+    </div>
+    <div class="form-group"><label class="form-label">Formula</label>
+      <div class="formula-preview">SUM(revenue) / SUM(spend)</div>
+    </div>
+    <div class="form-group"><label class="form-label">Date Range</label>
+      <select class="form-select"><option>Last 7 days</option><option selected>Last 30 days</option><option>Last 90 days</option></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('widgetModal')">Cancel</button>
+      <button class="btn btn-accent" onclick="closeModal('widgetModal')">Add Widget</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addClientModal" onclick="if(event.target===this)closeModal('addClientModal')">
+  <div class="modal">
+    <div class="modal-title">Add New Client</div>
+    <div class="modal-sub">Create a client account with their own dashboards</div>
+    <div class="form-group"><label class="form-label">Company Name</label><input class="form-input" id="newClientName" placeholder="e.g. SunBrew Coffee"></div>
+    <div class="form-group"><label class="form-label">Client Code</label><input class="form-input" id="newClientCode" placeholder="e.g. SUN-2024"></div>
+    <div class="form-group"><label class="form-label">Contact Email</label><input class="form-input" id="newClientEmail" placeholder="e.g. team@sunbrew.com"></div>
+    <div class="form-group"><label class="form-label">Brand Color</label>
+      <div style="display:flex;gap:8px">
+        <input class="form-input" id="newClientColor" value="#e17055" style="width:120px">
+        <input type="color" id="newClientColorPick" value="#e17055" style="width:40px;height:38px;border:none;background:none;cursor:pointer" oninput="document.getElementById('newClientColor').value=this.value">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('addClientModal')">Cancel</button>
+      <button class="btn btn-accent" onclick="addNewClient()">Create Client</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="connectorModal" onclick="if(event.target===this)closeModal('connectorModal')">
+  <div class="modal">
+    <div class="modal-title" id="connectorModalTitle">Data Sources</div>
+    <div class="modal-sub" id="connectorModalSub">Manage connected platforms</div>
+    <div id="connectorList"></div>
+    <div class="modal-actions" style="margin-top:16px"><button class="btn" onclick="closeModal('connectorModal')">Done</button></div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════
+   DATA LAYER
+   ═══════════════════════════════════ */
+
+const ALL_SOURCES = [
+  {id:'shopify',name:'Shopify',color:'#96bf48',icon:'🛒'},
+  {id:'meta',name:'Meta Ads',color:'#1877f2',icon:'📘'},
+  {id:'google',name:'Google Ads',color:'#4285f4',icon:'🔍'},
+  {id:'tiktok',name:'TikTok Ads',color:'#ffffff',icon:'🎵'},
+  {id:'pinterest',name:'Pinterest Ads',color:'#e60023',icon:'📌'},
+  {id:'snapchat',name:'Snapchat Ads',color:'#fffc00',icon:'👻'},
+  {id:'linkedin',name:'LinkedIn Ads',color:'#0077b5',icon:'💼'},
+  {id:'klaviyo',name:'Klaviyo',color:'#f76e30',icon:'📧'},
+];
+
+const DASHBOARDS = ['Overview','Revenue','Paid Ads','Blended Metrics','Custom'];
+
+const clients = [
+  {
+    id:'brew', name:'BrewHaus Coffee', code:'BREW-2024', color:'#e17055', email:'team@brewhaus.co', pass:'client123',
+    sources:['shopify','meta','google','tiktok'],
+    sharedDashboards:['Overview','Paid Ads','Blended Metrics'],
+    data:{
+      revenue:182400, orders:1250, aov:145.92, convRate:3.2, refundRate:1.4,
+      meta:{spend:21000,revenue:86100,roas:4.1,cpa:32.80,ctr:2.4},
+      google:{spend:18100,revenue:65160,roas:3.6,cpa:36.20,ctr:3.1},
+      tiktok:{spend:8700,revenue:31140,roas:3.6,cpa:44.10,ctr:1.8},
+      totalSpend:47800, blendedRoas:3.82, blendedCpa:38.24,
+      revTrend:[5200,4800,6100,5800,6400,7200,6800,7500,8100,7400,8600,8200,9100,8800,9400,10200],
+      spendTrend:[1400,1200,1600,1500,1700,1900,1800,2000,2100,1900,2200,2100,2400,2300,2500,2600],
+      cpaTrend:{meta:[35.2,34.1,33.5,32.8],google:[39.1,38.4,37.2,36.2],tiktok:[48.3,46.9,45.2,44.1],blended:[40.8,39.6,38.7,38.24]}
+    }
+  },
+  {
+    id:'glow', name:'GlowUp Skincare', code:'GLOWUP-2024', color:'#e84393', email:'hello@glowup.beauty', pass:'client123',
+    sources:['shopify','meta','pinterest'],
+    sharedDashboards:['Overview','Revenue'],
+    data:{
+      revenue:94200, orders:780, aov:120.77, convRate:2.8, refundRate:2.1,
+      meta:{spend:14500,revenue:52200,roas:3.6,cpa:28.40,ctr:3.1},
+      google:{spend:0,revenue:0,roas:0,cpa:0,ctr:0},
+      tiktok:{spend:0,revenue:0,roas:0,cpa:0,ctr:0},
+      pinterest:{spend:6800,revenue:22000,roas:3.24,cpa:41.20,ctr:1.9},
+      totalSpend:21300, blendedRoas:4.42, blendedCpa:27.31,
+      revTrend:[2800,3100,2900,3400,3200,3600,3100,3500,3800,3200,3600,3400,3900,3700,3400,3800],
+      spendTrend:[680,720,700,750,710,780,700,740,800,720,760,730,810,770,740,790],
+      cpaTrend:{meta:[30.1,29.4,28.8,28.4],google:[0,0,0,0],tiktok:[0,0,0,0],blended:[28.5,27.9,27.5,27.31]}
+    }
+  },
+  {
+    id:'peak', name:'PeakFit Athletics', code:'PEAK-2024', color:'#00b894', email:'growth@peakfit.com', pass:'client123',
+    sources:['shopify','meta','google','tiktok','snapchat'],
+    sharedDashboards:['Overview','Paid Ads','Revenue','Blended Metrics','Custom'],
+    data:{
+      revenue:312800, orders:2140, aov:146.17, convRate:3.6, refundRate:1.1,
+      meta:{spend:38200,revenue:148600,roas:3.89,cpa:35.60,ctr:2.2},
+      google:{spend:28400,revenue:99400,roas:3.5,cpa:38.90,ctr:2.9},
+      tiktok:{spend:15600,revenue:52000,roas:3.33,cpa:48.20,ctr:2.0},
+      snapchat:{spend:4200,revenue:12800,roas:3.05,cpa:52.50,ctr:1.4},
+      totalSpend:86400, blendedRoas:3.62, blendedCpa:40.37,
+      revTrend:[8200,9100,8800,9600,10200,10800,9900,10600,11400,10800,11200,10600,12100,11800,12400,13200],
+      spendTrend:[2400,2600,2500,2700,2900,3100,2800,3000,3200,3000,3200,3000,3400,3300,3500,3700],
+      cpaTrend:{meta:[38.2,37.1,36.4,35.6],google:[41.5,40.2,39.8,38.9],tiktok:[52.1,50.8,49.4,48.2],blended:[43.2,42.1,41.2,40.37]}
+    }
+  }
+];
+
+let state = { role:null, user:null, activeClient:clients[0], view:'dashboard', activeTab:'Overview', charts:[] };
+
+/* ═══════════════════════════════════
+   LOGIN
+   ═══════════════════════════════════ */
+function switchLoginTab(tab) {
+  document.querySelectorAll('.login-tab').forEach(t=>t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('adminLoginForm').style.display = tab==='admin'?'block':'none';
+  document.getElementById('clientLoginForm').style.display = tab==='client'?'block':'none';
+  document.getElementById('loginError').style.display='none';
+}
+
+function doLogin(role) {
+  const errEl = document.getElementById('loginError');
+  errEl.style.display='none';
+  if (role==='admin') {
+    const email = document.getElementById('adminEmail').value;
+    const pass = document.getElementById('adminPass').value;
+    if (email==='admin@metricblend.com' && pass==='admin123') {
+      state.role='admin'; state.user={name:'Admin',email};
+      state.activeClient=clients[0]; state.view='dashboard'; state.activeTab='Overview';
+      showApp();
+    } else { errEl.textContent='Invalid admin credentials'; errEl.style.display='block'; }
+  } else {
+    const code = document.getElementById('clientCode').value.toUpperCase();
+    const pass = document.getElementById('clientPass').value;
+    const c = clients.find(x=>x.code===code);
+    if (c && pass===c.pass) {
+      state.role='client'; state.user={name:c.name,email:c.email}; state.activeClient=c;
+      state.view='dashboard'; state.activeTab=c.sharedDashboards[0]||'Overview';
+      showApp();
+    } else { errEl.textContent='Invalid client code or password'; errEl.style.display='block'; }
+  }
+}
+
+function doLogout() {
+  state.role=null; state.user=null;
+  document.getElementById('app').classList.remove('show');
+  document.getElementById('loginScreen').style.display='flex';
+  destroyCharts();
+}
+
+function showApp() {
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('app').classList.add('show');
+  renderSidebar();
+  renderTopbar();
+  renderContent();
+}
+
+/* ═══════════════════════════════════
+   SIDEBAR
+   ═══════════════════════════════════ */
+function renderSidebar() {
+  const u = document.getElementById('sidebarUser');
+  const avatarColor = state.role==='admin'?'var(--accent)':state.activeClient.color;
+  const initials = state.role==='admin'?'A':state.activeClient.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+  const displayName = state.role==='admin'?'Admin':state.activeClient.name;
+  const roleLabel = state.role==='admin'?'ADMINISTRATOR':'CLIENT PORTAL';
+  u.innerHTML=`<div class="user-avatar" style="background:${avatarColor}">${initials}</div><div><div class="user-name">${displayName}</div><div class="user-role">${roleLabel}</div></div>`;
+
+  const nav = document.getElementById('sidebarNav');
+  let html = '';
+
+  if (state.role==='admin') {
+    html += `<div class="nav-section">Admin</div>`;
+    html += navItem('dashboard','📊','Dashboard','');
+    html += navItem('clients','👥','Clients',`<span class="nav-badge">${clients.length}</span>`);
+    html += navItem('sharing','🔗','Dashboard Sharing','');
+    html += `<div class="nav-section">Viewing As</div>`;
+    clients.forEach(c => {
+      const active = state.activeClient.id===c.id ? 'active' : '';
+      html += `<div class="source-item ${active}" onclick="switchClient('${c.id}')">
+        <div class="source-dot" style="background:${c.color}"></div><span>${c.name}</span></div>`;
+    });
+  }
+
+  const dashes = state.role==='admin' ? DASHBOARDS : state.activeClient.sharedDashboards;
+  html += `<div class="nav-section">Dashboards</div>`;
+  const icons = {Overview:'📊',Revenue:'💰','Paid Ads':'🎯','Blended Metrics':'🔀',Custom:'⚙️'};
+  dashes.forEach(d => {
+    const active = state.view==='dashboard' && state.activeTab===d ? 'active':'';
+    html += `<div class="nav-item ${active}" onclick="goToDash('${d}')"><div class="nav-icon">${icons[d]||'📋'}</div>${d}</div>`;
+  });
+
+  const sources = ALL_SOURCES.filter(s=>state.activeClient.sources.includes(s.id));
+  const disconnected = ALL_SOURCES.filter(s=>!state.activeClient.sources.includes(s.id));
+  html += `<div class="nav-section">Data Sources</div>`;
+  sources.forEach(s => {
+    html += `<div class="source-item"><div class="source-dot" style="background:${s.color}"></div><span>${s.name}</span><span class="badge badge-live">Live</span></div>`;
+  });
+  disconnected.slice(0,2).forEach(s => {
+    html += `<div class="source-item" onclick="showConnectorModal()"><div class="source-dot" style="background:${s.color};opacity:0.4"></div><span style="opacity:0.5">${s.name}</span><span class="badge badge-add">+ Add</span></div>`;
+  });
+
+  html += `<div class="nav-section">Tools</div>`;
+  html += `<div class="nav-item"><div class="nav-icon">⚡</div>Formula Builder</div>`;
+  html += `<div class="nav-item"><div class="nav-icon">📄</div>Reports</div>`;
+
+  nav.innerHTML = html;
+}
+
+function navItem(view,icon,label,extra) {
+  const active = state.view===view?'active':'';
+  return `<div class="nav-item ${active}" onclick="goToView('${view}')"><div class="nav-icon">${icon}</div>${label}${extra}</div>`;
+}
+
+function goToView(v) { state.view=v; renderSidebar(); renderTopbar(); renderContent(); }
+function goToDash(d) { state.view='dashboard'; state.activeTab=d; renderSidebar(); renderTopbar(); renderContent(); }
+function switchClient(id) { state.activeClient=clients.find(c=>c.id===id); renderSidebar(); renderTopbar(); renderContent(); }
+
+/* ═══════════════════════════════════
+   TOPBAR
+   ═══════════════════════════════════ */
+function renderTopbar() {
+  const tb = document.getElementById('topbar');
+  const titles = {dashboard:state.activeTab, clients:'Client Management', sharing:'Dashboard Sharing'};
+  const title = titles[state.view]||'Dashboard';
+
+  let left = `<div class="topbar-left">
+    <div class="page-title">${title}</div><div class="separator"></div>`;
+
+  if (state.role==='admin' && state.view==='dashboard') {
+    left += `<div style="position:relative" id="clientSwitcherWrap">
+      <div class="client-switcher" onclick="toggleClientDropdown()">
+        <div class="client-avatar-sm" style="background:${state.activeClient.color}">${state.activeClient.name[0]}</div>
+        <span class="client-switcher-name">${state.activeClient.name}</span>
+        <span class="client-switcher-arrow">▾</span>
+      </div>
+      <div class="client-dropdown" id="clientDropdown">
+        ${clients.map(c=>`<div class="client-option ${c.id===state.activeClient.id?'active':''}" onclick="switchClient('${c.id}')">
+          <div class="client-avatar-sm" style="background:${c.color}">${c.name[0]}</div>
+          <span class="client-option-name">${c.name}</span>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  left += `<div class="date-picker" onclick="cycleDate()">📅 <span id="dateLabel">Last 30 days</span> <span style="font-size:10px;opacity:0.5">▾</span></div>`;
+  left += `<div class="sync-indicator"><div class="sync-dot"></div><span>Live</span></div></div>`;
+
+  let right = `<div style="display:flex;gap:8px">`;
+  if (state.role==='admin') right += `<button class="btn" onclick="showConnectorModal()">+ Connect Source</button>`;
+  if (state.view==='dashboard') right += `<button class="btn btn-accent" onclick="openModal('widgetModal')">+ Add Widget</button>`;
+  right += `</div>`;
+
+  tb.innerHTML = left + right;
+}
+
+function toggleClientDropdown() {
+  document.getElementById('clientDropdown').classList.toggle('show');
+}
+document.addEventListener('click', e => {
+  const dd = document.getElementById('clientDropdown');
+  const wrap = document.getElementById('clientSwitcherWrap');
+  if (dd && wrap && !wrap.contains(e.target)) dd.classList.remove('show');
+});
+
+const dateOptions=['Today','Last 7 days','Last 30 days','Last 90 days','This month'];
+let dateIdx=2;
+function cycleDate(){dateIdx=(dateIdx+1)%dateOptions.length;const el=document.getElementById('dateLabel');if(el)el.textContent=dateOptions[dateIdx]}
+
+/* ═══════════════════════════════════
+   CONTENT ROUTER
+   ═══════════════════════════════════ */
+function renderContent() {
+  destroyCharts();
+  const el = document.getElementById('mainContent');
+  if (state.view==='clients') return renderClients(el);
+  if (state.view==='sharing') return renderSharing(el);
+  renderDashboard(el);
+}
+
+/* ═══════════════════════════════════
+   DASHBOARD VIEW
+   ═══════════════════════════════════ */
+function renderDashboard(el) {
+  const c = state.activeClient;
+  const d = c.data;
+  const activeSources = ALL_SOURCES.filter(s=>c.sources.includes(s.id) && s.id!=='shopify');
+  const dashes = state.role==='admin' ? DASHBOARDS : c.sharedDashboards;
+
+  let html = `<div class="tabs animate-in">${dashes.map(t=>`<div class="tab ${state.activeTab===t?'active':''}" onclick="goToDash('${t}')">${t}</div>`).join('')}`;
+  if(state.role==='admin') html+=`<div class="tab tab-new">+ New</div>`;
+  html+=`</div>`;
+
+  // Hero
+  html += `<div class="section-header animate-in d1"><span class="section-title">Blended Performance</span>
+    <span style="font-size:11px;color:var(--text-muted)">${c.name} · All channels</span></div>`;
+  html += `<div class="hero-card animate-in d2">
+    <div class="hero-header"><div class="hero-dot"></div><div class="hero-title">Cross-Channel Blended Metrics</div>
+    <div class="hero-sub">${activeSources.map(s=>s.name).join(' + ')} → Shopify</div></div>
+    <div class="hero-grid">
+      <div class="hero-metric"><div class="hero-label">Blended ROAS</div><div class="hero-value" style="background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${d.blendedRoas}x</div>
+        <div class="hero-breakdown">$${fmtK(d.revenue)} rev / $${fmtK(d.totalSpend)} spend</div></div>
+      <div class="hero-metric"><div class="hero-label">Blended CPA</div><div class="hero-value">$${d.blendedCpa.toFixed(2)}</div>
+        <div class="hero-breakdown">$${fmtK(d.totalSpend)} / ${d.orders.toLocaleString()} orders</div></div>
+      <div class="hero-metric"><div class="hero-label">Total Ad Spend</div><div class="hero-value">$${fmtK(d.totalSpend)}</div>
+        <div class="hero-breakdown">${activeSources.map(s=>s.name.split(' ')[0]+' $'+fmtK(d[s.id]?.spend||0)).join(' · ')}</div></div>
+      <div class="hero-metric"><div class="hero-label">Total Revenue</div><div class="hero-value" style="color:var(--green)">$${fmtK(d.revenue)}</div>
+        <div class="hero-breakdown">via Shopify attribution</div></div>
+    </div></div>`;
+
+  // KPI grid
+  html += `<div class="section-header animate-in d3"><span class="section-title">Key Metrics</span>
+    <span class="section-action" onclick="openModal('widgetModal')">+ Add metric</span></div>`;
+  html += `<div class="metrics-grid animate-in d3">`;
+  html += kpiCard('Revenue','$'+fmtK(d.revenue),'↑ 12.4%','up','shopify','#96bf48');
+  html += kpiCard('Orders',d.orders.toLocaleString(),'↑ 8.1%','up','shopify','#96bf48');
+  html += kpiCard('AOV','$'+d.aov.toFixed(0),'↑ 3.9%','up','shopify','#96bf48');
+  activeSources.forEach(s => {
+    const sd = d[s.id];
+    if(!sd||!sd.spend) return;
+    html += kpiCard(s.name.split(' ')[0]+' ROAS',sd.roas+'x',sd.roas>=3.5?'↑':'↓',sd.roas>=3.5?'up':'down',s.name,s.color);
+  });
+  html += `<div class="metric-card metric-card-add" onclick="openModal('widgetModal')">+ Add widget</div></div>`;
+
+  // Charts
+  html += `<div class="charts-grid animate-in d4">
+    <div class="chart-card"><div class="chart-header"><div class="chart-title">Revenue vs Ad Spend</div><div class="chart-sub">Daily · Last 30 days</div></div>
+      <div class="legend-row"><div class="legend-item"><div class="legend-dot" style="background:#6c5ce7"></div>Revenue</div><div class="legend-item"><div class="legend-dot" style="background:#fdcb6e"></div>Spend</div></div>
+      <div style="position:relative;height:190px"><canvas id="revenueChart"></canvas></div></div>
+    <div class="chart-card"><div class="chart-header"><div class="chart-title">Spend by Platform</div><div class="chart-sub">Last 30 days · $${fmtK(d.totalSpend)} total</div></div>
+      <div class="legend-row">${activeSources.filter(s=>d[s.id]?.spend).map(s=>`<div class="legend-item"><div class="legend-dot" style="background:${s.color}"></div>${s.name.split(' ')[0]} ${Math.round(d[s.id].spend/d.totalSpend*100)}%</div>`).join('')}</div>
+      <div style="position:relative;height:190px"><canvas id="spendChart"></canvas></div></div></div>`;
+
+  html += `<div class="charts-grid animate-in d5">
+    <div class="chart-card"><div class="chart-header"><div class="chart-title">ROAS by Platform</div><div class="chart-sub">Target: 3.5x</div></div>
+      <div style="position:relative;height:170px"><canvas id="roasChart"></canvas></div></div>
+    <div class="chart-card"><div class="chart-header"><div class="chart-title">CPA Trend</div><div class="chart-sub">Weekly</div></div>
+      <div class="legend-row">${activeSources.filter(s=>d[s.id]?.spend).map(s=>`<div class="legend-item"><div class="legend-dot" style="background:${s.color}"></div>${s.name.split(' ')[0]}</div>`).join('')}
+        <div class="legend-item"><div class="legend-dot" style="background:#6c5ce7"></div>Blended</div></div>
+      <div style="position:relative;height:150px"><canvas id="cpaChart"></canvas></div></div></div>`;
+
+  // Platform cards
+  html += `<div class="section-header animate-in d5"><span class="section-title">Platform Breakdown</span></div>`;
+  html += `<div class="platform-grid animate-in d6">`;
+  if(c.sources.includes('shopify')) {
+    html += platformCard('Shopify','#96bf48',[['Revenue','$'+d.revenue.toLocaleString()],['Orders',d.orders.toLocaleString()],['AOV','$'+d.aov.toFixed(2)],['Conv. Rate',d.convRate+'%'],['Refund Rate',d.refundRate+'%']]);
+  }
+  activeSources.forEach(s=>{
+    const sd=d[s.id]; if(!sd||!sd.spend)return;
+    html+=platformCard(s.name,s.color,[['Spend','$'+sd.spend.toLocaleString()],['Revenue','$'+sd.revenue.toLocaleString()],['ROAS',sd.roas+'x'],['CPA','$'+sd.cpa.toFixed(2)],['CTR',sd.ctr+'%']]);
+  });
+  html += `</div>`;
+  html += `<div class="add-zone animate-in d6" onclick="openModal('widgetModal')">+ Drag widgets here or click to add</div>`;
+
+  el.innerHTML = html;
+  el.scrollTop = 0;
+  requestAnimationFrame(()=>initCharts(c));
+}
+
+function kpiCard(label,value,delta,dir,src,color){
+  return `<div class="metric-card"><div class="metric-label"><div class="metric-dot" style="background:${color}"></div>${label}</div>
+    <div class="metric-value">${value}</div><div class="metric-delta delta-${dir}">${delta}</div>
+    <div class="metric-source">${src}</div></div>`;
+}
+
+function platformCard(name,color,stats){
+  return `<div class="platform-card"><div class="platform-header"><div class="platform-icon" style="background:${color}"></div>
+    <div class="platform-name">${name}</div><span class="badge badge-live" style="margin-left:auto">Live</span></div>
+    ${stats.map(([l,v])=>`<div class="platform-stat"><span class="platform-stat-label">${l}</span><span class="platform-stat-val">${v}</span></div>`).join('')}</div>`;
+}
+
+/* ═══════════════════════════════════
+   CLIENT MANAGEMENT (Admin)
+   ═══════════════════════════════════ */
+function renderClients(el) {
+  let html = `<div class="section-header animate-in"><span class="section-title">Client Accounts</span>
+    <button class="btn btn-accent btn-sm" onclick="openModal('addClientModal')">+ Add Client</button></div>`;
+
+  html += `<div class="admin-grid animate-in d1">`;
+
+  // Left: client list
+  html += `<div class="admin-panel"><div class="admin-panel-title">All Clients</div>
+    <div class="admin-panel-sub">${clients.length} active accounts</div>`;
+  clients.forEach(c => {
+    const initials = c.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const srcCount = c.sources.length;
+    const dashCount = c.sharedDashboards.length;
+    html += `<div class="client-list-item ${state.activeClient.id===c.id?'selected':''}" onclick="switchClient('${c.id}');renderContent()">
+      <div class="client-avatar" style="background:${c.color}">${initials}</div>
+      <div class="client-info"><div class="client-name">${c.name}</div>
+        <div class="client-meta">${c.code} · ${c.email}</div></div>
+      <div class="client-sources-count">${srcCount} sources · ${dashCount} dashboards</div></div>`;
+  });
+  html += `</div>`;
+
+  // Right: selected client detail
+  const sc = state.activeClient;
+  const initials = sc.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+  html += `<div class="admin-panel"><div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">
+    <div class="client-avatar" style="background:${sc.color};width:48px;height:48px;font-size:18px">${initials}</div>
+    <div><div class="admin-panel-title">${sc.name}</div><div class="admin-panel-sub" style="margin-bottom:0">${sc.code} · ${sc.email}</div></div></div>`;
+
+  html += `<div class="form-label" style="margin-bottom:8px">Connected Data Sources</div>
+    <div class="source-config-list" style="margin-bottom:20px">`;
+  ALL_SOURCES.forEach(s => {
+    const connected = sc.sources.includes(s.id);
+    html += `<div class="source-config-item">
+      <div class="source-config-dot" style="background:${s.color};opacity:${connected?1:0.3}"></div>
+      <span class="source-config-name" style="opacity:${connected?1:0.5}">${s.name}</span>
+      <div class="toggle ${connected?'on':''}" onclick="toggleSource('${sc.id}','${s.id}',this)"></div></div>`;
+  });
+  html += `</div>`;
+
+  html += `<div class="form-label" style="margin-bottom:8px">Shared Dashboards</div><div class="share-grid">`;
+  DASHBOARDS.forEach(d => {
+    const shared = sc.sharedDashboards.includes(d);
+    html += `<div class="share-row"><span class="share-name">${d}</span>
+      <span class="toggle-label">${shared?'On':'Off'}</span>
+      <div class="toggle ${shared?'on':''}" onclick="toggleDash('${sc.id}','${d}',this)"></div></div>`;
+  });
+  html += `</div></div></div>`;
+
+  html += `<div class="section-header animate-in d2" style="margin-top:8px"><span class="section-title">${sc.name} — Live Dashboard Preview</span></div>`;
+  html += `<div class="hero-card animate-in d3" style="border-color:${sc.color}30">
+    <div class="hero-header"><div class="hero-dot" style="background:${sc.color};box-shadow:0 0 12px ${sc.color}40"></div>
+      <div class="hero-title">${sc.name} Blended Metrics</div></div>
+    <div class="hero-grid">
+      <div class="hero-metric"><div class="hero-label">Revenue</div><div class="hero-value" style="color:var(--green)">$${fmtK(sc.data.revenue)}</div></div>
+      <div class="hero-metric"><div class="hero-label">Blended ROAS</div><div class="hero-value">${sc.data.blendedRoas}x</div></div>
+      <div class="hero-metric"><div class="hero-label">Total Spend</div><div class="hero-value">$${fmtK(sc.data.totalSpend)}</div></div>
+      <div class="hero-metric"><div class="hero-label">Orders</div><div class="hero-value">${sc.data.orders.toLocaleString()}</div></div>
+    </div></div>`;
+
+  el.innerHTML = html;
+  el.scrollTop = 0;
+}
+
+function toggleSource(clientId, sourceId, toggleEl) {
+  const c = clients.find(x=>x.id===clientId);
+  const idx = c.sources.indexOf(sourceId);
+  if (idx>=0) c.sources.splice(idx,1); else c.sources.push(sourceId);
+  toggleEl.classList.toggle('on');
+  renderSidebar();
+}
+
+function toggleDash(clientId, dash, toggleEl) {
+  const c = clients.find(x=>x.id===clientId);
+  const idx = c.sharedDashboards.indexOf(dash);
+  if (idx>=0) c.sharedDashboards.splice(idx,1); else c.sharedDashboards.push(dash);
+  toggleEl.classList.toggle('on');
+  const label = toggleEl.previousElementSibling;
+  label.textContent = toggleEl.classList.contains('on')?'On':'Off';
+}
+
+function addNewClient() {
+  const name = document.getElementById('newClientName').value.trim();
+  const code = document.getElementById('newClientCode').value.trim().toUpperCase();
+  const email = document.getElementById('newClientEmail').value.trim();
+  const color = document.getElementById('newClientColor').value;
+  if (!name||!code) return;
+  clients.push({
+    id: code.toLowerCase().replace(/[^a-z0-9]/g,''),
+    name, code, color, email, pass:'client123',
+    sources:['shopify'],
+    sharedDashboards:['Overview'],
+    data:{revenue:0,orders:0,aov:0,convRate:0,refundRate:0,meta:{spend:0,revenue:0,roas:0,cpa:0,ctr:0},google:{spend:0,revenue:0,roas:0,cpa:0,ctr:0},tiktok:{spend:0,revenue:0,roas:0,cpa:0,ctr:0},totalSpend:0,blendedRoas:0,blendedCpa:0,revTrend:Array(16).fill(0),spendTrend:Array(16).fill(0),cpaTrend:{meta:[0,0,0,0],google:[0,0,0,0],tiktok:[0,0,0,0],blended:[0,0,0,0]}}
+  });
+  closeModal('addClientModal');
+  renderSidebar();
+  renderContent();
+}
+
+/* ═══════════════════════════════════
+   SHARING VIEW (Admin)
+   ═══════════════════════════════════ */
+function renderSharing(el) {
+  let html = `<div class="section-header animate-in"><span class="section-title">Dashboard Sharing Matrix</span>
+    <span style="font-size:11px;color:var(--text-muted)">Toggle which dashboards each client can see</span></div>`;
+
+  html += `<div class="admin-panel animate-in d1" style="overflow-x:auto">
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr><th style="text-align:left;padding:12px 14px;border-bottom:1px solid var(--border);color:var(--text-muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px">Client</th>`;
+  DASHBOARDS.forEach(d => {
+    html += `<th style="text-align:center;padding:12px 14px;border-bottom:1px solid var(--border);color:var(--text-muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px">${d}</th>`;
+  });
+  html += `</tr></thead><tbody>`;
+
+  clients.forEach(c => {
+    const initials = c.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    html += `<tr><td style="padding:12px 14px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="client-avatar-sm" style="background:${c.color}">${initials}</div>
+        <div><div style="font-weight:600">${c.name}</div><div style="font-size:11px;color:var(--text-muted)">${c.code}</div></div>
+      </div></td>`;
+    DASHBOARDS.forEach(d => {
+      const on = c.sharedDashboards.includes(d);
+      html += `<td style="text-align:center;padding:12px 14px;border-bottom:1px solid var(--border)">
+        <div class="toggle ${on?'on':''}" style="margin:0 auto" onclick="toggleDashSharing('${c.id}','${d}',this)"></div></td>`;
+    });
+    html += `</tr>`;
+  });
+  html += `</tbody></table></div>`;
+
+  // Per-client source summary
+  html += `<div class="section-header animate-in d2" style="margin-top:8px"><span class="section-title">Client Data Sources</span></div>`;
+  html += `<div class="admin-grid animate-in d3">`;
+  clients.forEach(c => {
+    const initials = c.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    html += `<div class="admin-panel"><div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+      <div class="client-avatar" style="background:${c.color};width:36px;height:36px;font-size:13px">${initials}</div>
+      <div><div style="font-weight:600;font-size:13px">${c.name}</div><div style="font-size:11px;color:var(--text-muted)">${c.sources.length} connected</div></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">`;
+    c.sources.forEach(sid => {
+      const s = ALL_SOURCES.find(x=>x.id===sid);
+      if(s) html += `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:500;background:${s.color}18;color:${s.color};border:1px solid ${s.color}30">
+        <span style="width:6px;height:6px;border-radius:50%;background:${s.color}"></span>${s.name}</span>`;
+    });
+    html += `</div></div>`;
+  });
+  html += `</div>`;
+
+  el.innerHTML = html;
+  el.scrollTop = 0;
+}
+
+function toggleDashSharing(clientId, dash, toggleEl) {
+  const c = clients.find(x=>x.id===clientId);
+  const idx = c.sharedDashboards.indexOf(dash);
+  if(idx>=0) c.sharedDashboards.splice(idx,1); else c.sharedDashboards.push(dash);
+  toggleEl.classList.toggle('on');
+}
+
+/* ═══════════════════════════════════
+   CHARTS
+   ═══════════════════════════════════ */
+function destroyCharts() { state.charts.forEach(c=>c.destroy()); state.charts=[]; }
+
+function initCharts(client) {
+  const d = client.data;
+  const activeSources = ALL_SOURCES.filter(s=>client.sources.includes(s.id)&&s.id!=='shopify');
+  const dates = ['3/1','3/3','3/5','3/7','3/9','3/11','3/13','3/15','3/17','3/19','3/21','3/23','3/25','3/27','3/29','3/31'];
+  const gc = 'rgba(255,255,255,0.04)';
+
+  const r = document.getElementById('revenueChart');
+  if(r) state.charts.push(new Chart(r,{type:'line',data:{labels:dates,datasets:[
+    {label:'Revenue',data:d.revTrend,borderColor:'#6c5ce7',backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,190);g.addColorStop(0,'rgba(108,92,231,0.2)');g.addColorStop(1,'rgba(108,92,231,0)');return g},fill:true,tension:.4,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#6c5ce7',borderWidth:2.5},
+    {label:'Spend',data:d.spendTrend,borderColor:'#fdcb6e',backgroundColor:'transparent',tension:.4,pointRadius:0,pointHoverRadius:5,borderWidth:2}
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e1e2e',borderColor:'rgba(255,255,255,0.1)',borderWidth:1,padding:12}},scales:{x:{ticks:{maxTicksLimit:8},grid:{display:false},border:{display:false}},y:{ticks:{callback:v=>'$'+(v/1000).toFixed(0)+'k'},grid:{color:gc},border:{display:false}}}}}));
+
+  const sp = document.getElementById('spendChart');
+  if(sp) {
+    const spendData = activeSources.filter(s=>d[s.id]?.spend).map(s=>d[s.id].spend);
+    const spendColors = activeSources.filter(s=>d[s.id]?.spend).map(s=>s.color);
+    const spendLabels = activeSources.filter(s=>d[s.id]?.spend).map(s=>s.name);
+    state.charts.push(new Chart(sp,{type:'doughnut',data:{labels:spendLabels,datasets:[{data:spendData,backgroundColor:spendColors,borderWidth:0,hoverOffset:8,borderRadius:4,spacing:3}]},options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e1e2e',borderColor:'rgba(255,255,255,0.1)',borderWidth:1,padding:12}}}}));
+  }
+
+  const ro = document.getElementById('roasChart');
+  if(ro) {
+    const roasLabels = activeSources.filter(s=>d[s.id]?.spend).map(s=>s.name);
+    roasLabels.push('Blended');
+    const roasData = activeSources.filter(s=>d[s.id]?.spend).map(s=>d[s.id].roas);
+    roasData.push(d.blendedRoas);
+    const roasColors = activeSources.filter(s=>d[s.id]?.spend).map(s=>s.color);
+    roasColors.push('#6c5ce7');
+    state.charts.push(new Chart(ro,{type:'bar',data:{labels:roasLabels,datasets:[
+      {label:'ROAS',data:roasData,backgroundColor:roasColors,borderRadius:8,borderSkipped:false,barThickness:36},
+      {label:'Target',data:Array(roasLabels.length).fill(3.5),type:'line',borderColor:'#fdcb6e',borderDash:[6,4],pointRadius:0,borderWidth:1.5}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},border:{display:false}},y:{min:0,max:5,ticks:{callback:v=>v+'x'},grid:{color:gc},border:{display:false}}}}}));
+  }
+
+  const cp = document.getElementById('cpaChart');
+  if(cp) {
+    const datasets = [];
+    activeSources.forEach(s => {
+      const key = s.id;
+      if(d.cpaTrend[key]&&d.cpaTrend[key].some(v=>v>0)) {
+        datasets.push({label:s.name.split(' ')[0],data:d.cpaTrend[key],borderColor:s.color,tension:.4,pointRadius:4,pointBackgroundColor:s.color,borderWidth:2.5,pointHoverRadius:6});
+      }
+    });
+    datasets.push({label:'Blended',data:d.cpaTrend.blended,borderColor:'#6c5ce7',tension:.4,pointRadius:4,pointBackgroundColor:'#6c5ce7',borderWidth:3,pointHoverRadius:6});
+    state.charts.push(new Chart(cp,{type:'line',data:{labels:['Wk 1','Wk 2','Wk 3','Wk 4'],datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e1e2e',borderColor:'rgba(255,255,255,0.1)',borderWidth:1,padding:12}},scales:{x:{grid:{display:false},border:{display:false}},y:{ticks:{callback:v=>'$'+v},grid:{color:gc},border:{display:false}}}}}));
+  }
+}
+
+/* ═══════════════════════════════════
+   CONNECTORS MODAL
+   ═══════════════════════════════════ */
+function showConnectorModal() {
+  const c = state.activeClient;
+  document.getElementById('connectorModalTitle').textContent = `Data Sources — ${c.name}`;
+  document.getElementById('connectorModalSub').textContent = 'Toggle connections for this client';
+  const list = document.getElementById('connectorList');
+  list.innerHTML = ALL_SOURCES.map(s => {
+    const connected = c.sources.includes(s.id);
+    return `<div class="connector-row">
+      <div style="width:12px;height:12px;border-radius:4px;background:${s.color};flex-shrink:0;opacity:${connected?1:0.4}"></div>
+      <div class="connector-info"><div class="connector-name">${s.name}</div>
+        <div class="connector-sync">${connected?'Connected · Syncing':'Not connected'}</div></div>
+      <button class="btn ${connected?'btn-danger':'btn-accent'} btn-sm" onclick="toggleSourceFromModal('${c.id}','${s.id}',this)">${connected?'Disconnect':'Connect'}</button></div>`;
+  }).join('');
+  openModal('connectorModal');
+}
+
+function toggleSourceFromModal(clientId, sourceId, btn) {
+  const c = clients.find(x=>x.id===clientId);
+  const idx = c.sources.indexOf(sourceId);
+  if(idx>=0) c.sources.splice(idx,1); else c.sources.push(sourceId);
+  renderSidebar();
+  showConnectorModal(); // re-render modal
+}
+
+/* ═══════════════════════════════════
+   UTILS
+   ═══════════════════════════════════ */
+function fmtK(n){return n>=1000?(n/1000).toFixed(n>=100000?0:1)+'k':n.toLocaleString()}
+function openModal(id){document.getElementById(id).classList.add('show')}
+function closeModal(id){document.getElementById(id).classList.remove('show')}
+function selWidget(el){document.querySelectorAll('.widget-type').forEach(e=>e.classList.remove('selected'));el.classList.add('selected')}
+
+// Keyboard: Enter to login
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('loginScreen').style.display!=='none'){
+  const activeTab=document.querySelector('.login-tab.active').textContent.trim().toLowerCase();
+  doLogin(activeTab);
+}});
+</script>
+</body>
+</html>
